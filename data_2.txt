@@ -1,0 +1,6 @@
+host:localhost
+port : 3306
+ user :user_231 # логін
+ pass: pass_231 # пароль
+scheme: server_231
+

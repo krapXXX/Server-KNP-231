@@ -63,10 +63,33 @@ def init_lam3(): #якщо існують дві змінні "х": локаль
    x = 30        #локальна область руйнується і створює capture для lam3
                  #в нього потрапряє х = 30, що буде у подальштх викликах
 
-mean_arithmetic = lambda x:sum(x)/len(x)
-mean_harmonic = lambda x:len(x)/sum(1/xn for xn in x) # N/(1/x1 + 1/x2 + 1/...)
-def min_strategy(algo:tuple,data:tuple|list)->tuple[int,float]:
-   return 0, algo[0](data)
+
+mean_arithmetic = lambda x: sum(x) / len(x)
+
+mean_harmonic = lambda x: len(x) / sum(1 / xn for xn in x)
+
+mean_geometric = lambda x: (prod(x)) ** (1 / len(x))
+
+
+def prod(x):
+    result = 1
+    for xn in x:
+        result *= xn
+    return result
+
+
+def min_strategy(algo: tuple, data: tuple | list) -> tuple[int, float]:
+    min_index = 0
+    min_value = algo[0](data)
+
+    for i in range(1, len(algo)):
+        value = algo[i](data)
+
+        if value < min_value:
+            min_value = value
+            min_index = i
+
+    return min_index, min_value
 
 
 def main():
@@ -81,8 +104,8 @@ def main():
     x = (1,2,3,4,5,6,7,8)
     print("mean_arithmetic", mean_arithmetic(x))
     print("mean_harmonic", mean_harmonic(x))
-    print(min_strategy((mean_arithmetic,mean_harmonic),x))
-
+    print("mean_geometric", mean_geometric(x))
+    print(min_strategy((mean_arithmetic, mean_harmonic, mean_geometric), x))
 
 if __name__ == '__main__':
     main()

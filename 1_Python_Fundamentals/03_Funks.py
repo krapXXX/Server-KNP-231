@@ -81,7 +81,7 @@ def set_gw(value: int) -> None:
 # назва модуля __name__ з якою він підключається. Якщо файл
 # викликається як самостійна програма, то її значення: __main__
 
-def main():
+def exmp():
     pass        # pass - порожня операція (замість порожнього блоку)
 
     say_hello()
@@ -95,5 +95,19 @@ def main():
     print_xy(y=1, t=2)
 
 
+def main(*args, **data):
+    if "name" in data:
+        print("Hello,", data["name"])
+
+    total = 0
+    for arg in args:
+        if type(arg) == int or type(arg) == float:
+            total += arg
+
+    print("Сума:", total)
+
+
+
+
 if __name__ == '__main__':
-    main()
+    main(10, "hello", 20, 5.5, name="Arina")
