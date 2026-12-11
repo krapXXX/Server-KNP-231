@@ -2,6 +2,7 @@
 import sys, io
 import os
 import html
+from urllib.parse import parse_qsl
 
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, "utf-8")
 sys.stdin = io.TextIOWrapper(sys.stdin.buffer, "utf-8")
@@ -23,15 +24,34 @@ headers_html = "\n".join(
     for k, v in headers.items()
 )
 
-# Перевірка access-token
-query_params = {k: v for k, v in (
-    x.split('=', 1) if '=' in x else (x, None)
-    for x in request['QUERY_STRING'].split('&'))}
+# Формування query params
+query_params = {}
 
+for key, value in parse_qsl(
+    request.get('QUERY_STRING', ''),
+    keep_blank_values=True
+):
+    if key not in query_params:
+        query_params[key] = value
+
+    elif isinstance(query_params[key], list):
+        query_params[key].append(value)
+
+    else:
+        query_params[key] = [query_params[key], value]
+
+# Перевірка access-token
 if query_params.get('access-token', None) != '123':
     print('Status: 403 Forbidden\n')
     sys.stdout.flush()
     os._exit(0)
+
+# Формування HTML для query params
+qp = "\n".join(
+    f"{html.escape(k)}: {html.escape(str(v))}"
+    for k, v in query_params.items()
+    if k != 'access-token'
+)
 
 path = request['REQUEST_URI'].split('?', 1)[0]
 
@@ -72,7 +92,7 @@ print()
 with open("./views/am.html", "r", encoding="utf-8") as file:
     page = file.read()
 
-# Передавання заголовків у HTML
 page = page.replace("{{headers}}", headers_html)
+page = page.replace("{{query_params}}", qp)
 
 print(page)
