@@ -1,16 +1,30 @@
 #!C:\Python314\python.exe
+
 import sys, io
 import os
 import html
 from urllib.parse import parse_qsl
+from cgi_request import CgiRequest
 
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, "utf-8")
 sys.stdin = io.TextIOWrapper(sys.stdin.buffer, "utf-8")
 
-# Отримання змінних оточення
-request = {k: v for k, v in os.environ.items() if k in (
-    'REQUEST_METHOD', 'REQUEST_URI', 'QUERY_STRING'
-) or k.startswith('HTTP_')}
+
+def quit():
+    sys.stdout.flush()
+    os._exit(0)
+
+
+# Отримання необхідних змінних оточення
+request = {
+    k: v for k, v in os.environ.items()
+    if k in (
+        'REQUEST_METHOD',
+        'REQUEST_URI',
+        'QUERY_STRING'
+    ) or k.startswith('HTTP_')
+}
+
 
 # Формування HTTP-заголовків
 headers = {
@@ -19,12 +33,9 @@ headers = {
     if k.startswith('HTTP_')
 }
 
-headers_html = "\n".join(
-    f"{html.escape(k)}: {html.escape(v)}"
-    for k, v in headers.items()
-)
 
-# Формування query params
+# Формування параметрів запиту
+# При дублюванні ключа створюється список
 query_params = {}
 
 for key, value in parse_qsl(
@@ -40,23 +51,39 @@ for key, value in parse_qsl(
     else:
         query_params[key] = [query_params[key], value]
 
-# Перевірка access-token
-if query_params.get('access-token', None) != '123':
+
+# Перевірка токена диспетчера доступу
+if query_params.get('access-token') != '123':
     print('Status: 403 Forbidden\n')
-    sys.stdout.flush()
-    os._exit(0)
+    quit()
 
-# Формування HTML для query params
-qp = "\n".join(
-    f"{html.escape(k)}: {html.escape(str(v))}"
-    for k, v in query_params.items()
-    if k != 'access-token'
-)
 
+# Видалення службового токена
+query_params.pop('access-token', None)
+
+
+# Отримання шляху без рядка запиту
 path = request['REQUEST_URI'].split('?', 1)[0]
 
-if '.' in path and not path.endswith(('/', '\\')):
-    if "../" in path or "..\\" in path:
+
+# Створення об'єкта CgiRequest
+# QUERY_STRING та access-token не передаються
+cgi_request = CgiRequest(
+    method=request['REQUEST_METHOD'],
+    path=path,
+    headers=headers,
+    query_params=query_params
+)
+
+
+# Видалення початкового словника змінних оточення
+del request
+
+
+# Обробка статичних ресурсів
+if '.' in cgi_request.path and not cgi_request.path.endswith(('/', '\\')):
+
+    if "../" in cgi_request.path or "..\\" in cgi_request.path:
         print('Status: 400 Bad Request\n')
         quit()
 
@@ -69,11 +96,11 @@ if '.' in path and not path.endswith(('/', '\\')):
         '.html': 'text/html',
     }
 
-    ext = path[path.rindex('.'):]
+    ext = cgi_request.path[cgi_request.path.rindex('.'):]
 
     if ext in media_types:
         try:
-            with open(f"./static{path}", "rb") as file:
+            with open(f"./static{cgi_request.path}", "rb") as file:
                 sys.stdout.buffer.write(
                     f"Content-Type: {media_types[ext]}\r\n\r\n".encode()
                 )
@@ -85,6 +112,27 @@ if '.' in path and not path.endswith(('/', '\\')):
         else:
             quit()
 
+# -- кінець роботи зі статичними файлами
+
+
+# Формування HTML для заголовків
+headers_html = "\n".join(
+    f"{html.escape(k)}: {html.escape(v)}"
+    for k, v in cgi_request.headers.items()
+)
+
+
+# Формування HTML для параметрів запиту
+qp = "\n".join(
+    f"{html.escape(k)}: {html.escape(str(v))}"
+    for k, v in cgi_request.query_params.items()
+)
+
+
+# Внутрішня маршрутизація
+# /ctrl/action/{id}, /lang/ctrl/slug, /ctrl?params
+
+
 # Формування HTML-відповіді
 print("Content-Type: text/html; charset=utf-8")
 print()
@@ -92,7 +140,20 @@ print()
 with open("./views/am.html", "r", encoding="utf-8") as file:
     page = file.read()
 
+
 page = page.replace("{{headers}}", headers_html)
 page = page.replace("{{query_params}}", qp)
 
+request_info = "\n".join(
+    f"{k}: {v}"
+    for k, v in vars(cgi_request).items()
+)
+
+page = page.replace(
+    "{{request_info}}",
+    html.escape(request_info)
+)
+
 print(page)
+
+quit()
