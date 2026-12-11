@@ -18,6 +18,7 @@ class UserDao:
             print(err)
             raise err
 
+   
     def install(self):
         self._install_user_roles()
         self._seed_user_roles()
@@ -26,10 +27,33 @@ class UserDao:
         self._install_user_accesses()
         self._seed_user_accesses()
         self._install_user_tokens()
+        self._install_user_data()
+
 
     def generate_salt(self, sym_length: int = 32):
         symbols = string.ascii_letters + string.digits
         return "".join(random.choice(symbols) for _ in range(sym_length))
+
+
+    def _install_user_data(self):
+        sql = """CREATE TABLE IF NOT EXISTS user_data(
+        user_data_id         CHAR(36)     PRIMARY KEY,
+        user_id              CHAR(36)     NOT NULL,
+        user_data_phone      VARCHAR(32)  NULL,
+        user_data_work_email VARCHAR(256) NULL,
+        user_data_telegram   VARCHAR(64)  NULL,
+        user_data_address    VARCHAR(256) NULL,
+        user_data_birth_date DATE         NULL,
+
+        FOREIGN KEY (user_id) REFERENCES users(user_id)
+        ) ENGINE = InnoDB,
+          DEFAULT CHARSET = utf8mb4,
+          COLLATE utf8mb4_unicode_ci """
+
+        with self.db_connection.cursor() as cursor:
+            cursor.execute(sql)
+
+        print("Install user_data OK")
 
     def _install_user_tokens(self):
         sql = """CREATE TABLE IF NOT EXISTS user_tokens(
